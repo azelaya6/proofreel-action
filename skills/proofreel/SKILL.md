@@ -68,9 +68,10 @@ jobs:
 version: 1
 prCoverage:
   mode: change-only
+  # Optional: match: spec-files — only specs whose `.proofreel/*` file changed (default match: paths)
 ```
 
-Modes: `change-only` (diff-tied specs only), `change-plus-regression` (diff + explicit `regression:` slug list), `all` (full suite with separate **Change evidence** / **Regression checks** sections in the comment, labeled to PR HEAD). Override per workflow with `coverage:` and `regression:` inputs. On pull requests with **no** `project.yml`, `spec: auto` defaults to **change-only plus `always: true` smoke** (smoke labeled separately, never change proof).
+Modes: `change-only` (diff-tied specs only), `change-plus-regression` (diff + explicit `regression:` slug list), `all` (full suite; change and regression spec names sit in the compact comment details, labeled to the short PR HEAD SHA). Override per workflow with `coverage:` and `regression:` inputs. On pull requests with **no** `project.yml`, `spec: auto` defaults to **change-only plus `always: true` smoke** (smoke labeled separately, never change proof). The PR comment is one sticky note, updated in place: verdict on line 1, a Watch link, next-step bullets, then a `<details>` claim table.
 
 Use a separate scheduled workflow with `spec: ""` to record every spec without running the full suite on each push (coverage defaults do not apply off `pull_request` unless you set `coverage:`).
 
@@ -121,6 +122,8 @@ claims:
 
 Terminal claims use `run`, `pause`, and `expect.text` / `expect.textAbsent` on terminal output instead of `goto`/`click`. `expect.notVisible` with a locator is browser-only.
 
+**Native selects:** use `select: { locator: "…", value: "es" }` or `{ locator: "…", label: "Español" }` on a real `<select>`. `fill` does not work on select elements.
+
 **Terminal demo discipline:** Chain commands with `set -euo pipefail` or `&&` so a success marker or `expect.text` line prints **only after every step succeeds**. A marker printed after a failed command can still appear on camera while verify fails the error guard. Use `expect: { exitCode: N }` on a `run` step when that exact exit is required, or `expectFail: true` when the clip must show a failing command and any exit is acceptable; use `allowErrors` when those patterns are expected. Non-zero exits fail recording unless `expect.exitCode` or `expectFail` is set.
 
 **Timeouts:** `timeoutMs` (max 600000) works on a `wait` step (`wait: { locator: "…", timeoutMs: 90000 }`), on a terminal `run` step, on a claim, and under `defaults`. A step's own value wins; a claim/`defaults` value replaces Playwright's 30s default for every browser action, wait and `goto`, and the 60s default for each terminal `run` step. A run step that hits its limit is killed with its child processes and reported as `timed out after Nms` with the output printed so far. Print progress to stderr as it happens: output kept in a variable or file (for example `OUT="$(cmd)"` under `set -e`) never reaches the failure tail.
@@ -143,7 +146,7 @@ Full field and step reference: [ProofReel Action README](https://github.com/azel
    - Per repo: `https://api.proofreel.dev/billing/checkout?scopeKind=repo&scopeId=OWNER/REPO`
    - Per org: `https://api.proofreel.dev/billing/checkout?scopeKind=org&scopeId=ORG`
 
-**No spec in the branch** → job exit 0, **neutral** Video proof check, setup comment (onboarding). **Invalid spec the PR changed** under PR coverage (`change-only` / `change-plus-regression`) → job **fails**, check **red**, every validation error in the log and comment (`mark` / `expect.at`: only `before`, `action`, `after`). Unchanged broken specs elsewhere are ignored in change-only mode. **Failed frame checks** also turn the check red.
+**No spec in the branch** → job exit 0, **neutral** Video proof check, setup comment (onboarding). **Invalid spec the PR changed** under PR coverage (`change-only` / `change-plus-regression`) → job **fails**, check **red**, every validation error in the log and comment (`mark` / `expect.at`: only `before`, `action`, `after`). Unchanged broken specs elsewhere are ignored in change-only mode. **Failed frame checks** also turn the check red. The PR comment then opens with **Video proof failed** and a **What to do next** step.
 
 ## Optional local CLI
 

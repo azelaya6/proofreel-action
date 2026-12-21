@@ -1,6 +1,6 @@
 # ProofReel Action
 
-ProofReel records short, verified MP4 videos that prove each feature in a pull request works, and posts them to the PR as a **Video proof** comment with a player page.
+ProofReel records short, verified MP4 videos that prove each feature in a pull request works, and posts them to the PR as one compact **Video proof** comment (verdict on the first line, a Watch link, and the claim table inside `<details>`). Later runs edit that same comment in place.
 
 - **Public repositories:** free. Videos are watermarked, with up to 3 claims per spec.
 - **Private repositories:** **3 free video proofs** per repository (watermarked, same limits as public), then **ProofReel Pro** — **$9.99/month per repository**, or **ProofReel Pro Org at $69.99/month** for every private repo in a GitHub organization. Pro has no watermark, unlimited proofs and claims, and two-context recordings.
@@ -154,7 +154,7 @@ If there is **no ProofReel config** in the branch, nothing is recorded or charge
 
 With **PR coverage**, a spec **this PR changed** that fails validation makes the job **fail** (`exit 1`) and the check **red**, listing each file and field (for example `mark` and `expect.at` must be `before`, `action`, or `after`). Green proof without a video is never shown.
 
-When valid specs **were** selected but nothing was stored (for example `baseUrl` never came up`), the **Video proof** check is **not green** by default (`on-setup-needed: fail`). Use `on-setup-needed: pass` to restore legacy behaviour. The job still posts one PR comment with copy-paste instructions:
+When valid specs **were** selected but nothing was stored (for example `baseUrl` never came up), the job **fails** (`exit 1`) and the **Video proof** check is **red** by default (`on-setup-needed: fail`). Use `on-setup-needed: pass` to restore legacy behaviour (warning, exit 0). Use `on-setup-needed: action_required` to leave the check neutral without failing the job. The job still posts one PR comment with copy-paste instructions:
 
 | Problem | What the comment shows |
 | --- | --- |
@@ -168,7 +168,7 @@ The comment comes from the ProofReel app; if the app isn't installed, the Action
 
 ### When the check is red
 
-Failed frame checks turn the **Video proof** check red and fail the job: OCR didn't find the expected text, a key frame shows a disallowed error pattern (terminal recordings by default), a key frame was black or blank, a key-like secret was visible, the video is older than the files it covers, or a claim has no video. Invalid specs the PR changed under PR coverage, recorder failures with no MP4, and internal ProofReel errors also fail the job. The PR comment says exactly what was missing.
+Failed frame checks turn the **Video proof** check red and fail the job: OCR didn't find the expected text, a key frame shows a disallowed error pattern (terminal recordings by default), a key frame was black or blank, a key-like secret was visible, the video is older than the files it covers, or a claim has no video. Invalid specs the PR changed under PR coverage, recorder failures with no MP4, and internal ProofReel errors also fail the job. The PR comment opens with **Video proof failed**, names what was missing, and says what to do next.
 
 A red check only blocks merging if you make **Video proof** a required check in branch protection.
 
@@ -176,8 +176,8 @@ A red check only blocks merging if you make **Video proof** a required check in 
 
 ProofReel opens `baseUrl` in a headless Chromium. Something has to serve it. You have two options:
 
-- **Recommended: `pre` in the spec.** ProofReel starts each `pre` command in the background from the repository root, waits until `baseUrl` answers any HTTP request, records, then stops the commands. The wait is `preTimeoutMs` (default 120000). If every `pre` command exits before the URL answers, or the timeout passes, nothing is recorded and the PR comment explains how to fix `pre` and `baseUrl` (the job stays green). Logs go to `.proofreel/tmp/pre/<slug>-N.log`.
-- **An earlier workflow step.** Start the server in the background before `uses: azelaya6/proofreel-action@v1`, for example `nohup npm run preview &`. If `baseUrl` already answers, ProofReel skips `pre`.
+- **Recommended: `pre` in the spec.** ProofReel starts each `pre` command in the background from the repository root, waits until `baseUrl` answers any HTTP request, records, then stops the commands. The wait is `preTimeoutMs` (default 120000). If every `pre` command exits before the URL answers, or the timeout passes, nothing is recorded and the PR comment explains how to fix `pre` and `baseUrl`. With the default `on-setup-needed: fail`, that setup problem fails the job and turns the Video proof check red. Logs go to `.proofreel/tmp/pre/<slug>-N.log`.
+- **An earlier workflow step.** Start the server in the background before `uses: azelaya6/proofreel-action@v1`, for example `nohup npm run preview &`. If `baseUrl` already answers, ProofReel still runs one-shot seed and setup lines in `pre`. It skips only a long-lived server command that it already started for that same `baseUrl`.
 
 A static site can use `pre: ["python3 -m http.server 8080 --bind 127.0.0.1"]` with `baseUrl: http://127.0.0.1:8080`.
 
@@ -234,7 +234,7 @@ Specs live in `proofreel.yml` at the repository root or in `.proofreel/<slug>.ym
 | `fakeMedia.audioFile` | Chromium only. Repo-relative `.wav` fed to `getUserMedia` as a fake microphone. Adds the Chromium fake-media launch flags and grants the microphone permission. |
 | `chromiumLaunchArgs` | Chromium only. Allowlisted fake-media flags (`--use-fake-ui-for-media-stream`, `--use-fake-device-for-media-stream`, `--use-file-for-fake-audio-capture=<repo-relative .wav>`). Prefer `fakeMedia`. Anything else is a spec error. |
 
-**Steps (browser):** `goto: /path`, `click: <selector>` (or `{locator, text?, nth?}`), `fill: {locator, text}`, `type: {locator, text}` (types each key), `press: Enter` (optional `locator`), `hover: <selector>`, `wait: <selector>` or `wait: {locator, text, url, timeoutMs}`, `scroll: <selector>` or `scroll: {locator?, nth?, y?, hold?}` (scroll into view or wheel by pixels), `tour: {locator, hold?}` (reveal every match on camera), `assert: {text, locator, nth?, count?, min?, max?, textAbsent?, notVisible?}`, `pause: <ms>` (max 12000), `mark: before|action|after`.
+**Steps (browser):** `goto: /path`, `click: <selector>` (or `{locator, text?, nth?}`), `fill: {locator, text}`, `select: {locator, value}` or `{locator, label}` (native `<select>` via Playwright `selectOption`; the select is scrolled on camera before and after the choice), `type: {locator, text}` (types each key), `press: Enter` (optional `locator`), `hover: <selector>`, `wait: <selector>` or `wait: {locator, text, url, timeoutMs}`, `scroll: <selector>` or `scroll: {locator?, nth?, y?, hold?}` (scroll into view or wheel by pixels), `tour: {locator, hold?}` (reveal every match on camera), `assert: {text, locator, nth?, count?, min?, max?, textAbsent?, notVisible?}`, `pause: <ms>` (max 12000), `mark: before|action|after`.
 
 **Prove every item you claim.** If the caption says "six images" or "three errors", do not rely on a single always-visible word for OCR. Assert the count (`assert: { locator, count: 6 }`), use `nth` on locators when you need a specific row, `scroll` or `tour` so each item appears in the video, and put `expect.text` on copy that only shows when the claim is true (for example the last panel's label). See `docs/how-to/prove-every-claimed-item.md` in the main repo.
 
@@ -253,14 +253,15 @@ If you don't add `mark` steps, the key frames are set automatically: `before` af
 | App installed, public repo | Free plan: watermarked videos, up to 3 claims per spec. The app posts or updates one **Video proof** comment, linking `https://api.proofreel.dev/proof/OWNER/REPO/PR`. |
 | App installed, private repo with Pro | Same, without the watermark or claim limit. |
 | Private repo **without** Pro, free proofs left | Works like the public free plan (watermarked). The comment and the **Video proof** check say "Free proof 2 of 3" with a checkout link. One successful run counts once, however many clips; failed runs and re-runs of the same commit are not charged. |
-| Pro or public repo, frame checks fail | The video is hosted as usual. The **Video proof** check is red and the job fails (Action 1.1.7+); the PR comment says "Frame check failed" with what was missing, and the check title says "frame check failed". |
+| Pro or public repo, frame checks fail | The video is hosted as usual. The **Video proof** check is red and the job fails (Action 1.1.7+); the PR comment opens with **Video proof failed**, names the missing expected text, and says what to do next. The check title says "frame check failed". |
 | Private repo **without** Pro, frame checks fail | Not charged. The **Video proof** check is red and the job fails. The comment, proof page and check say "Frame check failed — not counted". The watermarked video is hosted for 7 days so you can see what went wrong (the comment shows when it expires), for up to 10 failed runs per repository each calendar month (UTC). Past that, the video is only in the workflow run's artifacts and the comment says so. Fix the claim and push again. |
-| Private repo **without** Pro, 3 free proofs used | Nothing is recorded, hosted or charged, and nothing turns red: the job stays green with a warning, the **Video proof** check is green ("Video proof · ProofReel Pro required"), and the PR comment asks you to subscribe with the checkout link. Subscribing unblocks the next run immediately. (Action versions before 1.1.3 failed the job here.) |
+| Private repo **without** Pro, 3 free proofs used | Nothing is recorded, hosted or charged. When specs were planned, the job **fails** (`exit 1`) and the **Video proof** check is **action_required** ("Video proof · ProofReel Pro required"). The PR comment asks you to subscribe with the checkout link. Subscribing unblocks the next run immediately. When nothing was planned to record, the job stays green with a warning. |
 | App **not** installed | Videos still upload and the proof page works. The app can't comment, so the Action posts the comment itself with the workflow token (needs `pull-requests: write`). It warns you to install the app. |
 | No `id-token: write` permission | Public repos (Action 1.1.8+): no service session, so no recording pass and nothing is recorded; the job stays green with a "ProofReel setup needed" comment that shows the `permissions:` block to add. Private repos: nothing is recorded; the job stays green with a "ProofReel Pro required" warning and the Action comments with the workflow token (the service tracks private free proofs). |
 | `service-url: ""` | Same as above: without the hosted service there is no recording pass, so nothing is recorded (green job, setup comment). |
 | `service-url` pointing at a self-hosted service | Sessions work, but only passes signed by `https://api.proofreel.dev` are trusted, so nothing is recorded. |
-| No spec in the branch, an invalid spec, or a spec with no claims | Nothing is recorded or charged. The job stays green with a warning, the **Video proof** check is green ("Video proof · ProofReel setup needed"), and the PR comment has copy-paste setup instructions for the exact problem. (Action versions before 1.1.4 failed the job here.) |
+| No spec in the branch | Nothing is recorded or charged. The job stays green, the **Video proof** check is **neutral** (`action_required`, not proof), and the PR comment has copy-paste setup instructions. |
+| An invalid spec, or a spec with no claims, when recording was planned | Nothing is recorded or charged. With the default `on-setup-needed: fail`, the job **fails** and the **Video proof** check is red. The PR comment names each file and field. |
 | ProofReel itself crashes, or the service is down | Same: warning, exit 0, green check, and a comment saying it was an internal error. |
 | Free plan records 3 claims and skips the rest | Green (if the 3 recorded claims pass). The comment lists the skipped claims under "Skipped" with the Pro link; a skipped claim is not a frame-check failure. |
 
@@ -276,9 +277,9 @@ Use **`.proofreel/project.yml`** for the repository default and the Action **`co
 | --- | --- | --- |
 | `change-only` | Specs whose `paths:` (or spec file) match the PR diff only | With `project.yml`, no automatic smoke. **Default on pull requests with no `project.yml`:** same change-only selection **plus** `always: true` smoke specs (labeled **smoke**, never change proof) |
 | `change-plus-regression` | Change-associated specs **plus** an explicit regression slug list | Regression clips are labeled separately and do **not** count as proof of the current diff |
-| `all` | Every spec | Specs tied to the PR diff appear under **Change evidence**; everything else under **Regression checks** |
+| `all` | Every spec | Change and regression spec names appear in the comment details; regression clips still do **not** count as proof of the current diff |
 
-Each section is tied to **PR HEAD** (`pull_request.head.sha`). Passing regression specs never imply the current change is proven.
+The comment heading carries the short **PR HEAD** SHA (`pull_request.head.sha`). Passing regression specs never imply the current change is proven. When coverage selects no specs, the comment opens with **No video recorded** and says the run is not proof the change works.
 
 **Repository default** (`.proofreel/project.yml`):
 
@@ -286,6 +287,15 @@ Each section is tied to **PR HEAD** (`pull_request.head.sha`). Passing regressio
 version: 1
 prCoverage:
   mode: change-only
+```
+
+**PR-only spec files (no shared `paths:` pull-in):** when many specs list the same app paths, the default `paths` match can record every spec that shares those globs. Set `match: spec-files` to associate change proof only with specs whose file under `.proofreel/` the PR adds or edits (other modes use the same match for change vs regression labels).
+
+```yaml
+version: 1
+prCoverage:
+  mode: change-only
+  match: spec-files
 ```
 
 **Change + explicit regression specs:**
@@ -311,7 +321,7 @@ prCoverage:
 
 **Migration:** On **pull requests**, `spec: auto` with **no** `.proofreel/project.yml` now behaves like **`change-only` plus `always: true` smoke** (smoke clips are labeled separately and do not prove the diff). Scheduled, push, and `workflow_dispatch` runs with empty `spec` still record the full suite. Add `project.yml` to customize modes; smoke specs belong in `regression` for explicit `change-plus-regression`.
 
-**Deterministic change association:** only `paths:` globs and edits to the spec file under `.proofreel/` (not claim `sourceGlobs`). Unknown regression slugs and regression lists on `change-only` fail the run with a setup comment. Overlapping slugs are deduplicated.
+**Deterministic change association:** with the default `match: paths`, a spec is change-associated when a PR path matches its `paths:` globs or its file under `.proofreel/` (not claim `sourceGlobs`). With `match: spec-files`, only edits to that spec file count. Unknown regression slugs and regression lists on `change-only` fail the run with a setup comment. Overlapping slugs are deduplicated.
 
 **Spec layout:** place per-feature files under `.proofreel/` or nested folders (`.proofreel/auth/login.yml` and `.yaml` are loaded). `project.yml` / `project.yaml` are config only, not specs.
 
